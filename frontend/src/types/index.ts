@@ -47,6 +47,7 @@ export interface User {
   name: string;
   role: Role;
   discordId?: string;
+  fluxerId?: string;
   avatarUrl?: string;
   isBlacklisted: boolean;
   blacklistReason?: string;

@@ -20,7 +20,7 @@ func testIssuer() *TokenIssuer {
 func TestIssueAndVerifyRoundTrip(t *testing.T) {
 	issuer := testIssuer()
 
-	token, expires, err := issuer.Issue(42, "tester", config.RoleTrustedUser, "discord-1")
+	token, expires, err := issuer.Issue(42, "tester", config.RoleTrustedUser, "discord-1", "")
 	if err != nil {
 		t.Fatalf("Issue: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestRoleClaimIsTheRoleName(t *testing.T) {
 	for _, role := range []config.Role{
 		config.RoleUser, config.RoleTrustedUser, config.RoleModerator, config.RoleAdmin,
 	} {
-		token, _, err := issuer.Issue(1, "u", role, "d")
+		token, _, err := issuer.Issue(1, "u", role, "d", "")
 		if err != nil {
 			t.Fatalf("Issue: %v", err)
 		}
@@ -68,7 +68,7 @@ func TestRoleClaimIsTheRoleName(t *testing.T) {
 }
 
 func TestVerifyRejectsWrongSigningKey(t *testing.T) {
-	token, _, err := testIssuer().Issue(1, "u", config.RoleUser, "d")
+	token, _, err := testIssuer().Issue(1, "u", config.RoleUser, "d", "")
 	if err != nil {
 		t.Fatalf("Issue: %v", err)
 	}
@@ -84,7 +84,7 @@ func TestVerifyRejectsWrongSigningKey(t *testing.T) {
 }
 
 func TestVerifyRejectsWrongIssuerAndAudience(t *testing.T) {
-	token, _, err := testIssuer().Issue(1, "u", config.RoleUser, "d")
+	token, _, err := testIssuer().Issue(1, "u", config.RoleUser, "d", "")
 	if err != nil {
 		t.Fatalf("Issue: %v", err)
 	}
@@ -125,7 +125,7 @@ func TestVerifyRejectsExpiredToken(t *testing.T) {
 	// An already-expired TTL, to avoid sleeping in the test.
 	issuer.ttl = -1
 
-	token, _, err := issuer.Issue(1, "u", config.RoleUser, "d")
+	token, _, err := issuer.Issue(1, "u", config.RoleUser, "d", "")
 	if err != nil {
 		t.Fatalf("Issue: %v", err)
 	}

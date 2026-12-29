@@ -22,6 +22,7 @@ import (
 	"waifuapi/internal/cdncache"
 	"waifuapi/internal/config"
 	"waifuapi/internal/discord"
+	"waifuapi/internal/fluxer"
 	"waifuapi/internal/instances"
 	"waifuapi/internal/repo"
 	"waifuapi/internal/storage"
@@ -41,6 +42,7 @@ type Server struct {
 	authz   *authz.Checker
 	storage storage.Store
 	discord *discord.Client
+	fluxer  *fluxer.Client
 	tokens  *auth.TokenIssuer
 	purger  *cdncache.Purger
 	prober  instances.Prober
@@ -57,8 +59,8 @@ type Server struct {
 // the one that makes network requests and the integration suite has to be able
 // to replace it with one that never leaves the process.
 func NewServer(cfg *config.Config, db *store.DB, data *repo.Repo, log Logger, files storage.Store,
-	discordClient *discord.Client, tokens *auth.TokenIssuer, purger *cdncache.Purger,
-	prober instances.Prober) *Server {
+	discordClient *discord.Client, fluxerClient *fluxer.Client, tokens *auth.TokenIssuer,
+	purger *cdncache.Purger, prober instances.Prober) *Server {
 	return &Server{
 		cfg:       cfg,
 		db:        db,
@@ -67,6 +69,7 @@ func NewServer(cfg *config.Config, db *store.DB, data *repo.Repo, log Logger, fi
 		authz:     authz.New(cfg),
 		storage:   files,
 		discord:   discordClient,
+		fluxer:    fluxerClient,
 		tokens:    tokens,
 		purger:    purger,
 		prober:    prober,

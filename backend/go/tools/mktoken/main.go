@@ -37,7 +37,7 @@ func main() {
 		Audience: os.Getenv("Jwt__Audience"),
 	})
 
-	token, _, err := issuer.Issue(userID, "tester", role, "999")
+	token, _, err := issuer.Issue(userID, "tester", role, "999", "")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

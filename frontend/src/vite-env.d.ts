@@ -5,6 +5,8 @@ interface Window {
     VITE_API_URL: string;
     VITE_DISCORD_CLIENT_ID: string;
     VITE_DISCORD_REDIRECT_URI: string;
+    VITE_FLUXER_CLIENT_ID?: string;
+    VITE_FLUXER_REDIRECT_URI?: string;
     VITE_APP_TITLE?: string;
     VITE_DOCS_URL?: string;
     VITE_CONTACT_EMAIL?: string;
@@ -26,6 +28,8 @@ interface ImportMetaEnv {
   readonly VITE_API_URL: string
   readonly VITE_DISCORD_CLIENT_ID: string
   readonly VITE_DISCORD_REDIRECT_URI: string
+  readonly VITE_FLUXER_CLIENT_ID?: string
+  readonly VITE_FLUXER_REDIRECT_URI?: string
   readonly VITE_APP_TITLE?: string
   readonly VITE_DOCS_URL?: string
   readonly VITE_CONTACT_EMAIL?: string

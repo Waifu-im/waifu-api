@@ -21,6 +21,7 @@ import Contact from './pages/Contact';
 import SiteBannerSettings from './pages/SiteBannerSettings';
 import NotFound from './pages/NotFound';
 import Instances from './pages/Instances';
+import CallbackFluxer from './pages/CallbackFluxer';
 import Router from './pages/Router';
 import Legal from './pages/Legal';
 
@@ -52,6 +53,7 @@ function App() {
                 <Route path="router" element={<Router />} />
                 <Route path="legal" element={<Legal />} />
                 <Route path="auth/callback" element={<Callback />} />
+                <Route path="auth/callback/fluxer" element={<CallbackFluxer />} />
                 <Route path="*" element={<NotFound />} />
             </Route>
         </Routes>

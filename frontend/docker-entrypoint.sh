@@ -5,6 +5,8 @@ echo "window.env = {" > /usr/share/nginx/html/config.js
 echo "  VITE_API_URL: \"$VITE_API_URL\"," >> /usr/share/nginx/html/config.js
 echo "  VITE_DISCORD_CLIENT_ID: \"$VITE_DISCORD_CLIENT_ID\"," >> /usr/share/nginx/html/config.js
 echo "  VITE_DISCORD_REDIRECT_URI: \"$VITE_DISCORD_REDIRECT_URI\"," >> /usr/share/nginx/html/config.js
+echo "  VITE_FLUXER_CLIENT_ID: \"${VITE_FLUXER_CLIENT_ID:-}\"," >> /usr/share/nginx/html/config.js
+echo "  VITE_FLUXER_REDIRECT_URI: \"${VITE_FLUXER_REDIRECT_URI:-}\"," >> /usr/share/nginx/html/config.js
 echo "  VITE_APP_TITLE: \"${VITE_APP_TITLE:-Waifu API}\"," >> /usr/share/nginx/html/config.js
 echo "  VITE_DOCS_URL: \"${VITE_DOCS_URL}\"," >> /usr/share/nginx/html/config.js
 echo "  VITE_CONTACT_EMAIL: \"${VITE_CONTACT_EMAIL}\"," >> /usr/share/nginx/html/config.js

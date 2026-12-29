@@ -326,7 +326,7 @@ func (h *harness) issueToken(userID int64, role config.Role) string {
 	h.t.Helper()
 
 	issuer := auth.NewTokenIssuer(testConfig(os.Getenv("WAIFU_TEST_DATABASE_URL")).JWT)
-	token, _, err := issuer.Issue(userID, "tester", role, "discord-test")
+	token, _, err := issuer.Issue(userID, "tester", role, "discord-test", "")
 	if err != nil {
 		h.t.Fatalf("issue token: %v", err)
 	}

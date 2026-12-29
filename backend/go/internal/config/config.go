@@ -182,6 +182,10 @@ type Config struct {
 	// Discord configures OAuth login.
 	Discord DiscordConfig
 
+	// Fluxer configures OAuth login. Optional: absent credentials mean Fluxer
+	// login is unavailable but the service still starts.
+	Fluxer FluxerConfig
+
 	// Page sizes are configured per resource, exactly as the C# service does with
 	// the {Feature}__DefaultPageSize / {Feature}__MaxPageSize pairs. They are
 	// separate settings rather than one global pair because the values in use
@@ -352,6 +356,16 @@ func (c ImageConfig) WebpConversion() imageproc.ConversionConfig {
 
 // DiscordConfig configures OAuth login.
 type DiscordConfig struct {
+	ClientID     string
+	ClientSecret string
+	RedirectURI  string
+}
+
+// FluxerConfig configures OAuth login.
+//
+// All fields are optional: when unset the Fluxer login endpoints report a
+// "not configured" error instead of preventing the service from starting.
+type FluxerConfig struct {
 	ClientID     string
 	ClientSecret string
 	RedirectURI  string
@@ -703,6 +717,12 @@ func Load(l *Loader) (*Config, error) {
 	cfg.Discord.ClientID = l.require("Discord__ClientId", &missing)
 	cfg.Discord.ClientSecret = l.require("Discord__ClientSecret", &missing)
 	cfg.Discord.RedirectURI = l.require("Discord__RedirectUri", &missing)
+
+	// Fluxer is optional: the service starts without it, and the login
+	// endpoints report a configuration error when called.
+	cfg.Fluxer.ClientID = l.get("Fluxer__ClientId")
+	cfg.Fluxer.ClientSecret = l.get("Fluxer__ClientSecret")
+	cfg.Fluxer.RedirectURI = l.get("Fluxer__RedirectUri")
 
 	// Page sizes. These are required in the C# service too: every query handler
 	// does int.Parse(configuration[key] ?? throw), so an unset value stops the

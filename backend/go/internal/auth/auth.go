@@ -52,6 +52,7 @@ type Claims struct {
 	Name      string `json:"unique_name"`
 	Role      string `json:"role"`
 	DiscordID string `json:"discord_id"`
+	FluxerID  string `json:"fluxer_id"`
 
 	jwt.RegisteredClaims
 }
@@ -84,7 +85,7 @@ func NewTokenIssuer(cfg config.JWTConfig) *TokenIssuer {
 //
 // The role is written using Role.String so the claim always matches the values
 // the C# service emits.
-func (t *TokenIssuer) Issue(userID int64, name string, role config.Role, discordID string) (string, time.Time, error) {
+func (t *TokenIssuer) Issue(userID int64, name string, role config.Role, discordID, fluxerID string) (string, time.Time, error) {
 	expires := time.Now().Add(t.ttl)
 
 	claims := Claims{
@@ -92,6 +93,7 @@ func (t *TokenIssuer) Issue(userID int64, name string, role config.Role, discord
 		Name:      name,
 		Role:      role.String(),
 		DiscordID: discordID,
+		FluxerID:  fluxerID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   fmt.Sprintf("%d", userID),
 			Issuer:    t.issuer,
@@ -145,6 +147,7 @@ type Principal struct {
 	Name      string
 	Role      config.Role
 	DiscordID string
+	FluxerID  string
 
 	// ViaAPIKey records that the caller authenticated with an API key rather
 	// than a JWT. It is informational; the C# service tracks separate request

@@ -10,6 +10,7 @@ import (
 	"waifuapi/internal/authz"
 	"waifuapi/internal/config"
 	"waifuapi/internal/discord"
+	"waifuapi/internal/fluxer"
 	"waifuapi/internal/repo"
 	"waifuapi/internal/store/models"
 )
@@ -19,6 +20,7 @@ func (s *Server) registerAuthRoutes(mux *http.ServeMux) {
 	base := s.cfg.BasePathOrRoot()
 
 	mux.HandleFunc("POST "+base+"auth/discord", s.handleDiscordCallback)
+	mux.HandleFunc("POST "+base+"auth/fluxer", s.handleFluxerCallback)
 
 	mux.HandleFunc("GET "+base+"users/me", s.handleGetMe)
 	mux.HandleFunc("GET "+base+"users/me/permissions", s.handleGetMyPermissions)
@@ -131,7 +133,7 @@ func (s *Server) handleDiscordCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, expires, err := s.tokens.Issue(user.ID, user.Name, role, user.DiscordID)
+	token, expires, err := s.tokens.Issue(user.ID, user.Name, role, user.DiscordID, user.FluxerID)
 	if err != nil {
 		s.logError(r, "issue token", err)
 		internalServerError(w, r)
@@ -145,6 +147,7 @@ func (s *Server) handleDiscordCallback(w http.ResponseWriter, r *http.Request) {
 			ID:        user.ID,
 			Name:      user.Name,
 			DiscordID: user.DiscordID,
+			FluxerID:  user.FluxerID,
 			AvatarURL: user.AvatarURL,
 			Role:      role.String(),
 		},
@@ -169,6 +172,153 @@ func (s *Server) writeDiscordError(w http.ResponseWriter, r *http.Request, opera
 		default:
 			apierror.New(http.StatusBadGateway, "Bad Gateway",
 				"Discord is currently unavailable.").Write(w, r.URL.Path)
+		}
+		return
+	}
+	internalServerError(w, r)
+}
+
+// fluxerCallbackRequest is the POST body from the frontend.
+//
+// The code arrives from the browser rather than being read from the query
+// string, because the frontend receives the redirect on its own callback route
+// and forwards the value.
+type fluxerCallbackRequest struct {
+	// Code is the authorisation code Fluxer supplied.
+	Code string `json:"code"`
+
+	// State echoes the value passed to the start endpoint. It is not verified
+	// here because the frontend owns the cookie that does that; verifying it
+	// server-side without a session would be theatre.
+	State string `json:"state"`
+}
+
+// handleFluxerCallback serves POST /auth/fluxer.
+//
+// The path is /auth/fluxer rather than a /callback suffix because that is what
+// the frontend posts to from CallbackFluxer.tsx; the browser never hits this
+// route directly, the SPA forwards the code to it.
+//
+// It exchanges the code, fetches the profile, upserts the user and issues a JWT.
+// The upsert deliberately does not touch the stored role or DiscordId:
+// promotion is an administrative action, and re-logging in must not reset it.
+// A first login also creates the user's default "Favorites" album.
+func (s *Server) handleFluxerCallback(w http.ResponseWriter, r *http.Request) {
+	if s.fluxer == nil {
+		apierror.Internal("Fluxer login is not configured.").Write(w, r.URL.Path)
+		return
+	}
+
+	if err := s.fluxer.Validate(); err != nil {
+		s.logError(r, "fluxer callback", err)
+		apierror.Internal("Fluxer login is not configured.").Write(w, r.URL.Path)
+		return
+	}
+
+	var body fluxerCallbackRequest
+	if err := decodeJSONBody(r, &body); err != nil {
+		writeAPIError(w, r, err)
+		return
+	}
+
+	if strings.TrimSpace(body.Code) == "" {
+		writeAPIError(w, r, apierror.BadRequest("An authorization code is required."))
+		return
+	}
+
+	ctx := r.Context()
+
+	accessToken, err := s.fluxer.ExchangeCode(ctx, body.Code)
+	if err != nil {
+		s.writeFluxerError(w, r, "exchange code", err)
+		return
+	}
+
+	profile, err := s.fluxer.Profile(ctx, accessToken)
+	if err != nil {
+		s.writeFluxerError(w, r, "fetch profile", err)
+		return
+	}
+
+	avatarURL := profile.AvatarURL(256)
+
+	user, isNew, err := s.repo.UpsertUserByFluxerID(ctx, profile.ID, profile.Username, &avatarURL)
+	if err != nil {
+		s.logError(r, "upsert user", err)
+		internalServerError(w, r)
+		return
+	}
+
+	// A first login also creates the user's default "Favorites" album. Without
+	// it the like button would 404 until the user happened to create an album,
+	// because the frontend addresses the default album by name.
+	if isNew {
+		if _, err := s.repo.EnsureDefaultAlbum(ctx, user.ID, "Favorites"); err != nil {
+			s.logError(r, "create default album", err)
+			internalServerError(w, r)
+			return
+		}
+	}
+
+	// A blacklisted account must not receive a token, even though the
+	// credentials are valid.
+	if user.IsBlacklisted {
+		reason := "This account has been suspended."
+		if user.BlacklistReason != nil && *user.BlacklistReason != "" {
+			reason = *user.BlacklistReason
+		}
+		apierror.Forbidden(reason).Write(w, r.URL.Path)
+		return
+	}
+
+	role, err := config.ParseRole(roleNameFor(user.Role))
+	if err != nil {
+		// An unknown stored role is refused rather than defaulted, for the same
+		// reason configuration is.
+		s.logError(r, "parse stored role", err)
+		internalServerError(w, r)
+		return
+	}
+
+	token, expires, err := s.tokens.Issue(user.ID, user.Name, role, user.DiscordID, user.FluxerID)
+	if err != nil {
+		s.logError(r, "issue token", err)
+		internalServerError(w, r)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, authResponse{
+		Token:     token,
+		ExpiresAt: expires.Format("2006-01-02T15:04:05.000Z07:00"),
+		User: &models.UserMinimal{
+			ID:        user.ID,
+			Name:      user.Name,
+			DiscordID: user.DiscordID,
+			FluxerID:  user.FluxerID,
+			AvatarURL: user.AvatarURL,
+			Role:      role.String(),
+		},
+	})
+}
+
+// writeFluxerError maps a Fluxer failure onto an HTTP response.
+//
+// Fluxer's own status is passed through when it is a client error, because
+// telling the user their authorisation code was rejected is more useful than a
+// generic failure. A 5xx from Fluxer is reported as a 502, since the request
+// itself was fine.
+func (s *Server) writeFluxerError(w http.ResponseWriter, r *http.Request, operation string, err error) {
+	s.logError(r, operation, err)
+
+	var apiErr *fluxer.APIError
+	if ok := asFluxerError(err, &apiErr); ok {
+		switch {
+		case apiErr.StatusCode >= 400 && apiErr.StatusCode < 500:
+			apierror.BadRequest("Fluxer rejected the login: "+apiErr.Message).
+				Write(w, r.URL.Path)
+		default:
+			apierror.New(http.StatusBadGateway, "Bad Gateway",
+				"Fluxer is currently unavailable.").Write(w, r.URL.Path)
 		}
 		return
 	}
@@ -200,6 +350,7 @@ func (s *Server) handleGetMe(w http.ResponseWriter, r *http.Request) {
 		ID:              user.ID,
 		Name:            user.Name,
 		DiscordID:       user.DiscordID,
+		FluxerID:        user.FluxerID,
 		AvatarURL:       user.AvatarURL,
 		Role:            role.String(),
 		BlacklistReason: user.BlacklistReason,

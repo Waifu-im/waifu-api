@@ -377,6 +377,7 @@ func ParseBannerVariant(value string) (BannerVariant, bool) {
 type User struct {
 	ID                 int64
 	DiscordID          string
+	FluxerID           string
 	Name               string
 	AvatarURL          *string
 	Role               int
@@ -444,6 +445,7 @@ type UserMinimal struct {
 	ID              int64   `json:"id"`
 	Name            string  `json:"name"`
 	DiscordID       string  `json:"discordId"`
+	FluxerID        string  `json:"fluxerId,omitempty"`
 	AvatarURL       *string `json:"avatarUrl,omitempty"`
 	Role            string  `json:"role"`
 	BlacklistReason *string `json:"blacklistReason,omitempty"`

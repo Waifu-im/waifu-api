@@ -600,11 +600,11 @@ func (r *Repo) SetArtistCreator(ctx context.Context, id int64, creatorID int64) 
 func (r *Repo) GetUserByID(ctx context.Context, id int64) (models.User, error) {
 	var user models.User
 	err := r.db.QueryRow(ctx, `
-        SELECT "Id", "DiscordId", "Name", "AvatarUrl", "Role",
+        SELECT "Id", "DiscordId", "FluxerId", "Name", "AvatarUrl", "Role",
                "RequestCount", "JwtRequestCount", "ApiKeyRequestCount",
                "IsBlacklisted", "BlacklistReason"
         FROM "Users" WHERE "Id" = $1`, id).
-		Scan(&user.ID, &user.DiscordID, &user.Name, &user.AvatarURL, &user.Role,
+		Scan(&user.ID, &user.DiscordID, &user.FluxerID, &user.Name, &user.AvatarURL, &user.Role,
 			&user.RequestCount, &user.JWTRequestCount, &user.APIKeyRequestCount,
 			&user.IsBlacklisted, &user.BlacklistReason)
 	if err != nil {
@@ -617,11 +617,11 @@ func (r *Repo) GetUserByID(ctx context.Context, id int64) (models.User, error) {
 func (r *Repo) GetUserByDiscordID(ctx context.Context, discordID string) (models.User, error) {
 	var user models.User
 	err := r.db.QueryRow(ctx, `
-        SELECT "Id", "DiscordId", "Name", "AvatarUrl", "Role",
+        SELECT "Id", "DiscordId", "FluxerId", "Name", "AvatarUrl", "Role",
                "RequestCount", "JwtRequestCount", "ApiKeyRequestCount",
                "IsBlacklisted", "BlacklistReason"
         FROM "Users" WHERE "DiscordId" = $1`, discordID).
-		Scan(&user.ID, &user.DiscordID, &user.Name, &user.AvatarURL, &user.Role,
+		Scan(&user.ID, &user.DiscordID, &user.FluxerID, &user.Name, &user.AvatarURL, &user.Role,
 			&user.RequestCount, &user.JWTRequestCount, &user.APIKeyRequestCount,
 			&user.IsBlacklisted, &user.BlacklistReason)
 	if err != nil {
@@ -674,16 +674,46 @@ func (r *Repo) UpsertUserByDiscordID(ctx context.Context, discordID, name string
 	return user, inserted, nil
 }
 
+// UpsertUserByFluxerID creates or refreshes a user on Fluxer login.
+//
+// The role and DiscordId are deliberately NOT overwritten. Promotion is an
+// administrative action, and a re-login must not reset it. A user who logged in
+// with Discord first keeps their DiscordId when they later link Fluxer.
+func (r *Repo) UpsertUserByFluxerID(ctx context.Context, fluxerID, name string, avatarURL *string) (models.User, bool, error) {
+	var user models.User
+	var inserted bool
+
+	err := r.db.QueryRow(ctx, `
+        INSERT INTO "Users"
+            ("FluxerId", "Name", "AvatarUrl", "Role",
+             "IsBlacklisted", "RequestCount", "JwtRequestCount", "ApiKeyRequestCount")
+        VALUES ($1, $2, $3, 0, false, 0, 0, 0)
+        ON CONFLICT ("FluxerId") DO UPDATE
+            SET "Name" = EXCLUDED."Name",
+                "AvatarUrl" = EXCLUDED."AvatarUrl"
+        RETURNING "Id", "DiscordId", "FluxerId", "Name", "AvatarUrl", "Role",
+                  "RequestCount", "JwtRequestCount", "ApiKeyRequestCount",
+                  "IsBlacklisted", "BlacklistReason", (xmax = 0) AS "Inserted"`,
+		fluxerID, name, avatarURL).
+		Scan(&user.ID, &user.DiscordID, &user.FluxerID, &user.Name, &user.AvatarURL, &user.Role,
+			&user.RequestCount, &user.JWTRequestCount, &user.APIKeyRequestCount,
+			&user.IsBlacklisted, &user.BlacklistReason, &inserted)
+	if err != nil {
+		return models.User{}, false, fmt.Errorf("upsert user: %w", err)
+	}
+	return user, inserted, nil
+}
+
 // UpdateUserBan sets or lifts a blacklist.
 func (r *Repo) UpdateUserBan(ctx context.Context, userID int64, banned bool, reason *string) (models.User, error) {
 	var user models.User
 	err := r.db.QueryRow(ctx, `
         UPDATE "Users" SET "IsBlacklisted" = $1, "BlacklistReason" = $2
         WHERE "Id" = $3
-        RETURNING "Id", "DiscordId", "Name", "AvatarUrl", "Role",
+        RETURNING "Id", "DiscordId", "FluxerId", "Name", "AvatarUrl", "Role",
                   "RequestCount", "JwtRequestCount", "ApiKeyRequestCount",
                   "IsBlacklisted", "BlacklistReason"`, banned, reason, userID).
-		Scan(&user.ID, &user.DiscordID, &user.Name, &user.AvatarURL, &user.Role,
+		Scan(&user.ID, &user.DiscordID, &user.FluxerID, &user.Name, &user.AvatarURL, &user.Role,
 			&user.RequestCount, &user.JWTRequestCount, &user.APIKeyRequestCount,
 			&user.IsBlacklisted, &user.BlacklistReason)
 	if err != nil {

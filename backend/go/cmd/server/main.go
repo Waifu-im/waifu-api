@@ -28,6 +28,7 @@ import (
 	"waifuapi/internal/cdncache"
 	"waifuapi/internal/config"
 	"waifuapi/internal/discord"
+	"waifuapi/internal/fluxer"
 	"waifuapi/internal/httpapi"
 	"waifuapi/internal/instances"
 	"waifuapi/internal/logging"
@@ -134,6 +135,18 @@ func run() error {
 		log.Warn("discord oauth is not fully configured", "error", err.Error())
 	}
 
+	fluxerClient := fluxer.NewClient(fluxer.Config{
+		ClientID:     cfg.Fluxer.ClientID,
+		ClientSecret: cfg.Fluxer.ClientSecret,
+		RedirectURI:  cfg.Fluxer.RedirectURI,
+	}, os.Getenv("FLUXER_API_BASE_URL"))
+	if err := fluxerClient.Validate(); err != nil {
+		// Not fatal: Fluxer login is one feature, and refusing to start would
+		// take the whole API down for a configuration problem that only affects
+		// it. The endpoints report the misconfiguration when called.
+		log.Warn("fluxer oauth is not fully configured", "error", err.Error())
+	}
+
 	// Object storage is required for uploads. It is constructed eagerly so a
 	// misconfigured bucket fails at startup rather than on the first upload,
 	// matching the behaviour of the C# service.
@@ -178,7 +191,7 @@ func run() error {
 	// for no reason.
 	prober := instances.NewHTTPProber()
 
-	server := httpapi.NewServer(cfg, db, data, log, files, discordClient, tokens, purger, prober)
+	server := httpapi.NewServer(cfg, db, data, log, files, discordClient, fluxerClient, tokens, purger, prober)
 
 	mux := http.NewServeMux()
 	server.Register(mux)
